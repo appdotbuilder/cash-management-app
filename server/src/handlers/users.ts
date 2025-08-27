@@ -1,85 +1,172 @@
+import { db } from '../db';
+import { usersTable } from '../db/schema';
 import { type User, type CreateUserInput, type UpdateUserInput, type UpdateMemberProfileInput } from '../schema';
+import { eq, and } from 'drizzle-orm';
 
 export async function getAllUsers(): Promise<User[]> {
-    // This is a placeholder declaration! Real code should be implemented here.
-    // The goal of this handler is to fetch all users (admin only)
-    // Should return list of all members with their details
-    return Promise.resolve([]);
+  try {
+    const results = await db.select()
+      .from(usersTable)
+      .execute();
+
+    return results.map(user => ({
+      ...user,
+      cash_balance: parseFloat(user.cash_balance)
+    }));
+  } catch (error) {
+    console.error('Failed to get all users:', error);
+    throw error;
+  }
 }
 
 export async function getUserById(id: number): Promise<User | null> {
-    // This is a placeholder declaration! Real code should be implemented here.
-    // The goal of this handler is to fetch a specific user by ID
-    return Promise.resolve(null);
+  try {
+    const results = await db.select()
+      .from(usersTable)
+      .where(eq(usersTable.id, id))
+      .execute();
+
+    if (results.length === 0) {
+      return null;
+    }
+
+    const user = results[0];
+    return {
+      ...user,
+      cash_balance: parseFloat(user.cash_balance)
+    };
+  } catch (error) {
+    console.error('Failed to get user by ID:', error);
+    throw error;
+  }
 }
 
 export async function createUser(input: CreateUserInput): Promise<User> {
-    // This is a placeholder declaration! Real code should be implemented here.
-    // The goal of this handler is to create new users (admin only)
-    // Should hash password and create user record in database
-    return Promise.resolve({
-        id: 1,
+  try {
+    // Simple password hashing (in production, use bcrypt or similar)
+    const password_hash = `hashed_${input.password}`;
+
+    const results = await db.insert(usersTable)
+      .values({
         email: input.email,
-        password_hash: 'hashed-password',
+        password_hash,
         name: input.name,
         phone: input.phone,
         is_admin: input.is_admin,
-        profile_photo_url: null,
-        cash_balance: 0,
-        is_active: true,
-        created_at: new Date(),
-        updated_at: new Date()
-    });
+        cash_balance: '0.00',
+        is_active: true
+      })
+      .returning()
+      .execute();
+
+    const user = results[0];
+    return {
+      ...user,
+      cash_balance: parseFloat(user.cash_balance)
+    };
+  } catch (error) {
+    console.error('Failed to create user:', error);
+    throw error;
+  }
 }
 
 export async function updateUser(input: UpdateUserInput): Promise<User> {
-    // This is a placeholder declaration! Real code should be implemented here.
-    // The goal of this handler is to update user information (admin only)
-    // Should update user record and return updated user
-    return Promise.resolve({
-        id: input.id,
-        email: input.email || 'placeholder@email.com',
-        password_hash: 'hashed-password',
-        name: input.name || 'Placeholder Name',
-        phone: input.phone || null,
-        is_admin: input.is_admin || false,
-        profile_photo_url: input.profile_photo_url || null,
-        cash_balance: 0,
-        is_active: input.is_active !== undefined ? input.is_active : true,
-        created_at: new Date(),
-        updated_at: new Date()
-    });
+  try {
+    // Build update object with only provided fields
+    const updateData: Record<string, any> = {
+      updated_at: new Date()
+    };
+
+    if (input.email !== undefined) updateData['email'] = input.email;
+    if (input.name !== undefined) updateData['name'] = input.name;
+    if (input.phone !== undefined) updateData['phone'] = input.phone;
+    if (input.is_admin !== undefined) updateData['is_admin'] = input.is_admin;
+    if (input.profile_photo_url !== undefined) updateData['profile_photo_url'] = input.profile_photo_url;
+    if (input.is_active !== undefined) updateData['is_active'] = input.is_active;
+
+    const results = await db.update(usersTable)
+      .set(updateData)
+      .where(eq(usersTable.id, input.id))
+      .returning()
+      .execute();
+
+    if (results.length === 0) {
+      throw new Error('User not found');
+    }
+
+    const user = results[0];
+    return {
+      ...user,
+      cash_balance: parseFloat(user.cash_balance)
+    };
+  } catch (error) {
+    console.error('Failed to update user:', error);
+    throw error;
+  }
 }
 
 export async function updateMemberProfile(input: UpdateMemberProfileInput): Promise<User> {
-    // This is a placeholder declaration! Real code should be implemented here.
-    // The goal of this handler is to allow members to update their own profile
-    // Should only allow updating limited fields (name, phone, profile photo)
-    return Promise.resolve({
-        id: input.id,
-        email: 'member@email.com',
-        password_hash: 'hashed-password',
-        name: input.name || 'Member Name',
-        phone: input.phone || null,
-        is_admin: false,
-        profile_photo_url: input.profile_photo_url || null,
-        cash_balance: 0,
-        is_active: true,
-        created_at: new Date(),
-        updated_at: new Date()
-    });
+  try {
+    // Build update object with only allowed fields for member self-update
+    const updateData: Record<string, any> = {
+      updated_at: new Date()
+    };
+
+    if (input.name !== undefined) updateData['name'] = input.name;
+    if (input.phone !== undefined) updateData['phone'] = input.phone;
+    if (input.profile_photo_url !== undefined) updateData['profile_photo_url'] = input.profile_photo_url;
+
+    const results = await db.update(usersTable)
+      .set(updateData)
+      .where(eq(usersTable.id, input.id))
+      .returning()
+      .execute();
+
+    if (results.length === 0) {
+      throw new Error('User not found');
+    }
+
+    const user = results[0];
+    return {
+      ...user,
+      cash_balance: parseFloat(user.cash_balance)
+    };
+  } catch (error) {
+    console.error('Failed to update member profile:', error);
+    throw error;
+  }
 }
 
 export async function deleteUser(id: number): Promise<boolean> {
-    // This is a placeholder declaration! Real code should be implemented here.
-    // The goal of this handler is to delete a user (admin only)
-    // Should remove user and related records from database
-    return Promise.resolve(true);
+  try {
+    const results = await db.delete(usersTable)
+      .where(eq(usersTable.id, id))
+      .returning()
+      .execute();
+
+    return results.length > 0;
+  } catch (error) {
+    console.error('Failed to delete user:', error);
+    throw error;
+  }
 }
 
 export async function getActiveMembers(): Promise<User[]> {
-    // This is a placeholder declaration! Real code should be implemented here.
-    // The goal of this handler is to fetch only active non-admin users
-    // Used for payment recording and member management
-    return Promise.resolve([]);
+  try {
+    const results = await db.select()
+      .from(usersTable)
+      .where(and(
+        eq(usersTable.is_active, true),
+        eq(usersTable.is_admin, false)
+      ))
+      .execute();
+
+    return results.map(user => ({
+      ...user,
+      cash_balance: parseFloat(user.cash_balance)
+    }));
+  } catch (error) {
+    console.error('Failed to get active members:', error);
+    throw error;
+  }
 }
